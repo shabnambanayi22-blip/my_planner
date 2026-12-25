@@ -1,1 +1,154 @@
 
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پلنر من | My Planner</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial;background:#f2f5f8;color:#24334a}
+header{background:#142b49;color:white;padding:22px;text-align:center}
+header h2{margin:0;color:#55d6c2}
+nav{display:flex;flex-wrap:wrap;gap:7px;padding:12px;background:white;justify-content:center}
+button{border:0;border-radius:9px;padding:11px 15px;background:#1d4967;color:white;cursor:pointer}
+button.active{background:#12a995}
+main{max-width:850px;margin:18px auto;padding:12px}
+section{display:none;background:white;padding:18px;border-radius:15px;margin-bottom:15px}
+section.active{display:block}
+h3{color:#147f80}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccd5df;border-radius:8px;font-family:inherit}
+.item{padding:12px;border-bottom:1px solid #e5e9ef;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.done{text-decoration:line-through;color:#999}
+.small{font-size:13px;color:#718096}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:#e8f7f5;padding:16px;border-radius:12px;text-align:center}
+.stat b{display:block;font-size:25px;color:#138c83}
+.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.day{background:#edf3f7;padding:12px 2px;border-radius:8px;cursor:pointer}
+.day.selected{background:#16a995;color:white}
+.day.today{border:2px solid #16a995}
+</style>
+</head>
+<body>
+<header>
+<h2>پلنر من</h2>
+<div>My Planner | برنامه‌ریزی شخصی و کاری</div>
+<p id="today"></p>
+</header>
+<nav>
+<button class="active" onclick="show('home',this)">داشبورد</button>
+<button onclick="show('tasks',this)">کارها</button>
+<button onclick="show('calendar',this)">تقویم</button>
+<button onclick="show('goals',this)">اهداف</button>
+</nav>
+<main>
+<section id="home" class="active">
+<h3>داشبورد مدیریتی</h3>
+<div class="stats">
+<div class="stat"><b id="total">0</b>کل کارها</div>
+<div class="stat"><b id="completed">0</b>انجام‌شده</div>
+<div class="stat"><b id="remaining">0</b>باقی‌مانده</div>
+</div>
+<h3>کارهای امروز</h3>
+<div id="todayTasks"></div>
+</section>
+<section id="tasks">
+<h3>ثبت کار جدید</h3>
+<input id="taskName" placeholder="عنوان کار را وارد کن">
+<select id="taskType">
+<option>شخصی</option><option>کاری</option>
+</select>
+<input id="taskDate" type="date">
+<button onclick="addTask()">ثبت کار</button>
+<h3>فهرست کارها</h3>
+<div id="taskList"></div>
+</section>
+<section id="calendar">
+<h3>تقویم شمسی</h3>
+<div class="small">نمایش تاریخ شمسی و انتخاب روز</div>
+<div id="calendarTitle"></div>
+<div class="calendar" id="calendarGrid"></div>
+<h3 id="selectedTitle">کارهای روز انتخاب‌شده</h3>
+<div id="selectedTasks"></div>
+</section>
+<section id="goals">
+<h3>اهداف من</h3>
+<input id="goalName" placeholder="هدف جدید">
+<select id="goalType"><option>کوتاه‌مدت</option><option>بلندمدت</option></select>
+<button onclick="addGoal()">ثبت هدف</button>
+<div id="goalList"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let tasks=JSON.parse(localStorage.getItem('plannerTasks')||'[]');
+let goals=JSON.parse(localStorage.getItem('plannerGoals')||'[]');
+let selectedDate=new Date().toISOString().slice(0,10);
+function save(){
+localStorage.setItem('plannerTasks',JSON.stringify(tasks));
+localStorage.setItem('plannerGoals',JSON.stringify(goals));
+render();
+}
+function show(id,btn){
+document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+$(id).classList.add('active');
+document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+btn.classList.add('active');
+render();
+}
+function persianDate(d){
+return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).format(d);
+}
+$('today').textContent=persianDate(new Date());
+function addTask(){
+let name=$('taskName').value.trim();
+if(!name)return alert('عنوان کار را وارد کن');
+tasks.push({id:Date.now(),name,type:$('taskType').value,date:$('taskDate').value||new Date().toISOString().slice(0,10),done:false});
+$('taskName').value='';
+save();
+}
+function toggleTask(id){
+let t=tasks.find(x=>x.id===id);if(t)t.done=!t.done;save();
+}
+function deleteTask(id){tasks=tasks.filter(x=>x.id!==id);save();}
+function addGoal(){
+let name=$('goalName').value.trim();if(!name)return;
+goals.push({name,type:$('goalType').value,done:false});
+$('goalName').value='';save();
+}
+function toggleGoal(i){goals[i].done=!goals[i].done;save();}
+function render(){
+$('total').textContent=tasks.length;
+$('completed').textContent=tasks.filter(t=>t.done).length;
+$('remaining').textContent=tasks.filter(t=>!t.done).length;
+$('taskList').innerHTML=tasks.map(t=>`<div class="item"><span class="${t.done?'done':''}"><input type="checkbox" style="width:auto" ${t.done?'checked':''} onchange="toggleTask(${t.id})"> ${t.name}<div class="small">${t.type} | ${t.date?persianDate(new Date(t.date+'T12:00:00')):''}</div></span><button onclick="deleteTask(${t.id})">حذف</button></div>`).join('')||'هنوز کاری ثبت نشده است.';
+$('todayTasks').innerHTML=tasks.filter(t=>t.date===new Date().toISOString().slice(0,10)).map(t=>`<div class="item">${t.name} ${t.done?'✓':'○'}</div>`).join('')||'کاری برای امروز ثبت نشده است.';
+$('goalList').innerHTML=goals.map((g,i)=>`<div class="item"><label><input type="checkbox" style="width:auto" ${g.done?'checked':''} onchange="toggleGoal(${i})"> ${g.name} <span class="small">(${g.type})</span></label></div>`).join('');
+renderCalendar();
+}
+function renderCalendar(){
+let now=new Date();
+let year=now.getFullYear(),month=now.getMonth();
+let first=new Date(year,month,1).getDay();
+let count=new Date(year,month+1,0).getDate();
+$('calendarTitle').textContent=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{month:'long',year:'numeric'}).format(now);
+let html=['ش','ی','د','س','چ','پ','ج'].map(x=>`<div class="small">${x}</div>`).join('');
+for(let i=0;i<first;i++)html+='<div></div>';
+for(let d=1;d<=count;d++){
+let dt=new Date(year,month,d);
+let iso=dt.toISOString().slice(0,10);
+let num=new Intl.NumberFormat('fa-IR').format(d);
+html+=`<div class="day ${iso===selectedDate?'selected':''}" onclick="selectDay('${iso}')">${num}</div>`;
+}
+$('calendarGrid').innerHTML=html;
+let date=new Date(selectedDate+'T12:00:00');
+$('selectedTitle').textContent='کارهای '+persianDate(date);
+$('selectedTasks').innerHTML=tasks.filter(t=>t.date===selectedDate).map(t=>`<div class="item">${t.name} ${t.done?'✓':'○'}</div>`).join('')||'کاری برای این روز ثبت نشده است.';
+}
+function selectDay(d){selectedDate=d;renderCalendar();}
+render();
+</script>
+</body>
+</html>
